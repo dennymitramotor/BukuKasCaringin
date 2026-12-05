@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light">
+    <style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px);background:#f1f5f9}</style>
+    <title>Buku Kas POS Caringin</title>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased font-sans pb-12">
+
+    <!-- Header & Tanggal -->
+    <header class="bg-blue-600 text-white shadow-md sticky top-0 z-20">
+        <div class="max-w-md mx-auto px-4 py-3 flex justify-between items-center">
+            <div>
+                <h1 class="text-lg font-bold">Buku Kas POS Caringin</h1>
+                <p class="text-xs text-blue-100">Pencatatan Pemasukan & Pengeluaran</p>
+            </div>
+            <div class="flex items-center">
+                <button onclick="aturSheetURL()" title="Pengaturan Google Sheet" class="mr-2 bg-blue-700 text-white text-sm px-2 py-1 rounded border border-blue-500">⚙</button>
+                <input type="date" id="selectedDate" class="bg-blue-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded border border-blue-500 focus:outline-none focus:ring-2 focus:ring-white">
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto px-4 mt-4 space-y-4">
+
+        <!-- Ringkasan Saldo -->
+        <section class="bg-white rounded-xl shadow-sm p-4 border border-slate-200 space-y-3">
+            <div class="flex justify-between items-center">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Saldo Awal</span>
+                <input type="text" id="inputSaldoAwal" placeholder="0" class="w-36 text-right text-sm font-bold text-slate-700 bg-slate-50 border border-slate-300 rounded px-2 py-1 focus:outline-none focus:border-blue-500">
+            </div>
+            <div class="border-t border-slate-100 pt-2 flex justify-between text-sm">
+                <span class="text-slate-600">Total Pemasukan</span>
+                <span id="lblTotalPemasukan" class="font-semibold text-emerald-600">Rp 0</span>
+            </div>
+            <div class="flex justify-between text-xs text-slate-500 pl-2">
+                <span>- Cash: <span id="lblCash" class="text-slate-700 font-medium">Rp 0</span></span>
+                <span>- Debit: <span id="lblDebit" class="text-slate-700 font-medium">Rp 0</span></span>
+                <span>- QRIS: <span id="lblQris" class="text-slate-700 font-medium">Rp 0</span></span>
+            </div>
+            <!-- Tampilan Total Non Tunai (QRIS + Debit) -->
+            <div class="flex justify-between text-xs text-indigo-600 font-medium pl-2 bg-indigo-50/50 py-1 rounded">
+                <span>Total Non Tunai (QRIS + Debit)</span>
+                <span id="lblTotalNonTunai">Rp 0</span>
+            </div>
+            <div class="flex justify-between text-sm">
+                <span class="text-slate-600">Total Pengeluaran</span>
+                <span id="lblTotalPengeluaran" class="font-semibold text-rose-600">Rp 0</span>
+            </div>
+            <div class="border-t border-slate-100 pt-2 flex justify-between text-sm">
+                <span class="text-slate-700 font-medium">Saldo Kas (Cash - Pengeluaran)</span>
+                <span id="lblSaldoKas" class="font-bold text-blue-600">Rp 0</span>
+            </div>
+            <div class="flex justify-between text-sm">
+                <span class="text-slate-700 font-medium">Total Saldo (Awal + Kas)</span>
+                <span id="lblTotalSaldo" class="font-bold text-indigo-600">Rp 0</span>
+            </div>
+
+            <!-- Setoran Hari Ini + Tombol Kirim WA -->
+            <div class="border-t border-slate-100 pt-3 space-y-2">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Setoran Hari Ini</span>
+                    <input type="text" id="inputSetoran" placeholder="0" class="w-36 text-right text-sm font-bold text-slate-700 bg-slate-50 border border-slate-300 rounded px-2 py-1 focus:outline-none focus:border-blue-500">
+                </div>
+                <button onclick="konfirmasiDanKirimWhatsApp()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 px-3 rounded-lg shadow transition flex items-center justify-center space-x-1.5">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.183 0-5.767 2.584-5.767 5.767 0 1.01.263 1.961.722 2.784l-.766 2.798 2.868-.752c.79.431 1.708.679 2.683.679 3.183 0 5.767-2.585 5.767-5.767 0-3.183-2.584-5.767-5.767-5.767zm3.398 8.196c-.143.402-.832.747-1.149.789-.317.043-.687.063-1.11-.083-.263-.09-.597-.202-1.026-.395-1.523-.69-2.521-2.227-2.599-2.329-.077-.102-.622-.828-.622-1.579 0-.751.393-1.121.533-1.274.14-.153.306-.191.408-.191.102 0 .204.001.293.007.094.006.221-.036.347.266.128.303.435 1.059.474 1.136.038.077.064.166.013.268-.051.102-.077.166-.153.256-.076.09-.16.202-.23.271-.077.077-.157.161-.067.316.09.155.397.653.852 1.058.587.521 1.082.682 1.235.759.153.077.243.064.333-.039.09-.102.383-.447.485-.6.102-.153.204-.128.344-.077.14.051.892.421 1.045.498.153.077.255.115.293.179.038.064.038.371-.105.773z"/></svg>
+                    <span>Kirim Laporan via WhatsApp</span>
+                </button>
+            </div>
+
+            <!-- Saldo Akhir -->
+            <div class="border-t border-slate-200 pt-2 flex justify-between text-base font-bold bg-slate-50 p-2 rounded">
+                <span class="text-slate-800">Saldo Akhir (Total Saldo - Setoran)</span>
+                <span id="lblSaldoAkhir" class="text-blue-700">Rp 0</span>
+            </div>
+        </section>
+
+        <!-- Tombol Aksi Tambah -->
+        <div class="grid grid-cols-2 gap-2">
+            <button onclick="bukaModalPemasukan()" class="bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-3 rounded-lg text-sm font-semibold shadow-sm transition flex items-center justify-center space-x-1">
+                <span>+ Pemasukan</span>
+            </button>
+            <button onclick="bukaModalPengeluaran()" class="bg-rose-600 hover:bg-rose-700 text-white py-2.5 px-3 rounded-lg text-sm font-semibold shadow-sm transition flex items-center justify-center space-x-1">
+                <span>- Pengeluaran</span>
+            </button>
+        </div>
+
+        <!-- Tabel Transaksi -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 font-semibold text-xs uppercase text-slate-500 tracking-wider">
+                Daftar Transaksi Harian
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50/70 border-b border-slate-200 text-xs text-slate-500">
+                            <th class="py-2.5 px-3">Waktu / Info</th>
+                            <th class="py-2.5 px-3 text-right">Pemasukan</th>
+                            <th class="py-2.5 px-3 text-right">Pengeluaran</th>
+                            <th class="py-2.5 px-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelTransaksi" class="divide-y divide-slate-100">
+                        <!-- Data dimasukkan via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Tombol Riwayat, Muat, dan Bersihkan Data di Paling Bawah -->
+        <div class="pt-2 space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="bukaRiwayat()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2.5 px-3 rounded-lg transition">
+                    📅 Riwayat
+                </button>
+                <button onclick="muatDariGoogleSheet()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2.5 px-3 rounded-lg transition">
+                    Muat Tanggal Ini
+                </button>
+            </div>
+            <button onclick="bersihkanDataHariIni()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold py-2.5 px-3 rounded-lg transition flex items-center justify-center space-x-1">
+                <svg class="w-4 h-4 fill-current text-slate-600" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                <span>Bersihkan Data Hari Ini</span>
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Modal Form Pemasukan -->
+    <div id="modalPemasukan" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+            <h3 id="modalPemasukanTitle" class="text-base font-bold text-slate-800">Tambah Pemasukan</h3>
+            <input type="hidden" id="editIndexPemasukan" value="-1">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">No Transaksi *</label>
+                    <input type="text" id="pNoTransaksi" placeholder="Cth: TRX-001" class="w-full uppercase text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Metode Pembayaran</label>
+                    <select id="pMetode" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                        <option value="Cash">Cash</option>
+                        <option value="Debit">Debit</option>
+                        <option value="QRIS">QRIS</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Nominal (Rp)</label>
+                    <input type="text" id="pNominal" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+            </div>
+            <div class="flex space-x-2 pt-2">
+                <button onclick="tutupModal('modalPemasukan')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-2 rounded-lg text-sm font-semibold transition">Batal</button>
+                <button onclick="simpanPemasukan()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-sm font-semibold transition">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Form Pengeluaran -->
+    <div id="modalPengeluaran" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+            <h3 id="modalPengeluaranTitle" class="text-base font-bold text-slate-800">Tambah Pengeluaran</h3>
+            <input type="hidden" id="editIndexPengeluaran" value="-1">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Keterangan Pengeluaran *</label>
+                    <input type="text" id="eKeterangan" placeholder="Cth: Beli ATK" class="w-full uppercase text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Jumlah (Rp)</label>
+                    <input type="text" id="eJumlah" placeholder="0" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                </div>
+            </div>
+            <div class="flex space-x-2 pt-2">
+                <button onclick="tutupModal('modalPengeluaran')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-2 rounded-lg text-sm font-semibold transition">Batal</button>
+                <button onclick="simpanPengeluaran()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2 rounded-lg text-sm font-semibold transition">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Halaman Riwayat -->
+    <div id="modalRiwayat" class="fixed inset-0 bg-slate-100 z-50 hidden flex flex-col">
+        <div class="bg-blue-600 text-white shadow-md">
+            <div class="max-w-md mx-auto px-4 py-3 flex justify-between items-center">
+                <div>
+                    <h2 class="text-lg font-bold">Riwayat Laporan</h2>
+                    <p class="text-xs text-blue-100">Data dari Google Sheet</p>
+                </div>
+                <button onclick="tutupModal('modalRiwayat')" class="bg-blue-700 hover:bg-blue-800 text-xs font-semibold px-3 py-1.5 rounded">Tutup</button>
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto">
+            <div class="max-w-md mx-auto px-4 py-3 space-y-3">
+                <!-- Filter bulan -->
+                <div class="flex items-center space-x-2">
+                    <input type="month" id="filterBulan" class="flex-1 text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button onclick="semuaRiwayat()" class="text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-2 rounded-lg">Semua</button>
+                    <button onclick="bukaRiwayat()" class="text-xs font-semibold bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-2 rounded-lg">Refresh</button>
+                </div>
+
+                <!-- Total periode -->
+                <div class="bg-white rounded-xl border border-slate-200 p-3 text-sm space-y-1">
+                    <div class="flex justify-between"><span class="text-slate-500">Jumlah Hari</span><span id="rwHari" class="font-semibold">0</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">Total Pemasukan</span><span id="rwMasuk" class="font-semibold text-emerald-600">Rp 0</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">Total Pengeluaran</span><span id="rwKeluar" class="font-semibold text-rose-600">Rp 0</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">Total Setoran</span><span id="rwSetoran" class="font-semibold text-indigo-600">Rp 0</span></div>
+                </div>
+
+                <!-- Daftar -->
+                <div id="listRiwayat" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // URL GOOGLE APPS SCRIPT WEB APP ANDA
+        // Ganti dengan URL hasil Deploy (berakhiran /exec)
+        // ==========================================
+        // Tempel URL Web App di sini, atau isi lewat tombol ⚙ di aplikasi.
+        const DEFAULT_WEB_APP_URL = "";
+        let WEB_APP_URL = DEFAULT_WEB_APP_URL;
+        try { WEB_APP_URL = localStorage.getItem('bkc_web_app_url') || DEFAULT_WEB_APP_URL; } catch (e) {}
+
+        function aturSheetURL() {
+            Swal.fire({
+                title: 'Sambungan Google Sheet',
+                html: '<p style="font-size:12px;margin-bottom:8px">Tempel URL Web App Apps Script (berakhiran /exec) untuk sheet <b>Buku Kas Caringin</b>.</p>',
+                input: 'url',
+                inputValue: WEB_APP_URL,
+                inputPlaceholder: 'https://script.google.com/macros/s/.../exec',
+                showCancelButton: true,
+                confirmButtonText: 'Simpan',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#2563eb'
+            }).then(r => {
+                if (!r.isConfirmed) return;
+                WEB_APP_URL = (r.value || '').trim();
+                try { localStorage.setItem('bkc_web_app_url', WEB_APP_URL); } catch (e) {}
+                Swal.fire({ icon: 'success', title: 'Tersimpan', timer: 1200, showConfirmButton: false });
+            });
+        }
+
+        function kirimKeGoogleSheet(dataPayload) {
+            if (!WEB_APP_URL.includes("script.google.com")) return;
+            fetch(WEB_APP_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(dataPayload)
+            }).catch(err => console.error("Sync error:", err));
+        }
+
+        // Inisialisasi Tanggal Hari Ini
+        const todayStr = new Date().toISOString().split('T')[0];
+        const datePicker = document.getElementById('selectedDate');
+        datePicker.value = todayStr;
+
+        datePicker.addEventListener('change', () => {
+            muatDataHariIni();
+        });
+
+        function formatRupiah(angka) {
+            if (isNaN(angka) || angka === '') return 'Rp 0';
+            return 'Rp ' + Number(angka).toLocaleString('id-ID');
+        }
+
+        function parseAngka(str) {
+            if (!str) return 0;
+            return parseInt(str.toString().replace(/[^0-9]/g, '')) || 0;
+        }
+
+        function setupDigitGrouping(idInput) {
+            const input = document.getElementById(idInput);
+            input.addEventListener('input', function () {
+                let val = this.value.replace(/[^0-9]/g, '');
+                this.value = val !== '' ? Number(val).toLocaleString('id-ID') : '';
+                hitungOtomatis();
+                simpanDataKeStorage();
+            });
+        }
+
+        setupDigitGrouping('inputSaldoAwal');
+        setupDigitGrouping('inputSetoran');
+        setupDigitGrouping('pNominal');
+        setupDigitGrouping('eJumlah');
+
+        function getDatabase() {
+            try {
+                let db = localStorage.getItem('buku_kas_caringin_db');
+                return db ? JSON.parse(db) : {};
+            } catch (e) { return {}; }
+        }
+
+        function saveDatabase(db) {
+            try { localStorage.setItem('buku_kas_caringin_db', JSON.stringify(db)); } catch (e) {}
+        }
+
+        function getDataTanggal(tgl) {
+            let db = getDatabase();
+            if (!db[tgl]) {
+                let saldoAwalDefault = 0;
+                let tglSebelumnya = getTanggalSebelumnya(tgl);
+                if (db[tglSebelumnya]) {
+                    saldoAwalDefault = db[tglSebelumnya].saldoAkhir || 0;
+                }
+                db[tgl] = {
+                    saldoAwal: saldoAwalDefault,
+                    setoran: 0,
+                    transaksi: []
+                };
+            }
+            return db[tgl];
+        }
+
+        function getTanggalSebelumnya(tglStr) {
+            let d = new Date(tglStr);
+            d.setDate(d.getDate() - 1);
+            return d.toISOString().split('T')[0];
+        }
+
+        function muatDataHariIni() {
+            let tgl = datePicker.value;
+            let data = getDataTanggal(tgl);
+
+            document.getElementById('inputSaldoAwal').value = data.saldoAwal ? Number(data.saldoAwal).toLocaleString('id-ID') : '';
+            document.getElementById('inputSetoran').value = data.setoran ? Number(data.setoran).toLocaleString('id-ID') : '';
+
+            renderTabel(data.transaksi);
+            hitungOtomatis();
+        }
+
+        function simpanDataKeStorage() {
+            let tgl = datePicker.value;
+            let db = getDatabase();
+            if (!db[tgl]) {
+                db[tgl] = { transaksi: [] };
+            }
+            db[tgl].saldoAwal = parseAngka(document.getElementById('inputSaldoAwal').value);
+            db[tgl].setoran = parseAngka(document.getElementById('inputSetoran').value);
+
+            let calc = hitungOtomatis();
+            db[tgl].saldoAkhir = calc.saldoAkhir;
+
+            saveDatabase(db);
+        }
+
+        document.getElementById('inputSaldoAwal').addEventListener('input', simpanDataKeStorage);
+        document.getElementById('inputSetoran').addEventListener('input', simpanDataKeStorage);
+
+        function hitungOtomatis() {
+            let tgl = datePicker.value;
+            let data = getDataTanggal(tgl);
+
+            let saldoAwal = parseAngka(document.getElementById('inputSaldoAwal').value);
+            let setoran = parseAngka(document.getElementById('inputSetoran').value);
+
+            let totalPemasukan = 0;
+            let totalCash = 0;
+            let totalDebit = 0;
+            let totalQris = 0;
+            let totalPengeluaran = 0;
+
+            if (data.transaksi) {
+                data.transaksi.forEach(item => {
+                    if (item.tipe === 'masuk') {
+                        totalPemasukan += item.nominal;
+                        if (item.metode === 'Cash') totalCash += item.nominal;
+                        if (item.metode === 'Debit') totalDebit += item.nominal;
+                        if (item.metode === 'QRIS') totalQris += item.nominal;
+                    } else if (item.tipe === 'keluar') {
+                        totalPengeluaran += item.nominal;
+                    }
+                });
+            }
+
+            let totalNonTunai = totalQris + totalDebit;
+            let saldoKas = totalCash - totalPengeluaran;
+            let totalSaldo = saldoAwal + saldoKas;
+            let saldoAkhir = totalSaldo - setoran;
+
+            document.getElementById('lblTotalPemasukan').innerText = formatRupiah(totalPemasukan);
+            document.getElementById('lblCash').innerText = formatRupiah(totalCash);
+            document.getElementById('lblDebit').innerText = formatRupiah(totalDebit);
+            document.getElementById('lblQris').innerText = formatRupiah(totalQris);
+            document.getElementById('lblTotalNonTunai').innerText = formatRupiah(totalNonTunai);
+            document.getElementById('lblTotalPengeluaran').innerText = formatRupiah(totalPengeluaran);
+            document.getElementById('lblSaldoKas').innerText = formatRupiah(saldoKas);
+            document.getElementById('lblTotalSaldo').innerText = formatRupiah(totalSaldo);
+            document.getElementById('lblSaldoAkhir').innerText = formatRupiah(saldoAkhir);
+
+            return { saldoAkhir, totalCash, totalDebit, totalQris, totalNonTunai, totalPengeluaran, totalPemasukan, saldoKas, totalSaldo };
+        }
+
+        function renderTabel(transaksiList) {
+            let tbody = document.getElementById('tabelTransaksi');
+            tbody.innerHTML = '';
+
+            if (!transaksiList || transaksiList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-slate-400 text-xs">Belum ada transaksi pada tanggal ini.</td></tr>`;
+                return;
+            }
+
+            transaksiList.forEach((item, index) => {
+                let tr = document.createElement('tr');
+                tr.className = "border-b border-slate-100 hover:bg-slate-50/50 text-xs";
+
+                let infoCol = '';
+                let masukCol = '-';
+                let keluarCol = '-';
+
+                if (item.tipe === 'masuk') {
+                    infoCol = `<div class="font-semibold text-slate-800">No: ${item.noTransaksi}</div>
+                               <div class="text-[10px] text-slate-500">Metode: <span class="font-medium text-emerald-600">${item.metode}</span> | ${item.waktu}</div>`;
+                    masukCol = `<span class="font-semibold text-emerald-600">${Number(item.nominal).toLocaleString('id-ID')}</span>`;
+                } else {
+                    infoCol = `<div class="font-semibold text-slate-800">${item.keterangan}</div>
+                               <div class="text-[10px] text-slate-500">${item.waktu}</div>`;
+                    keluarCol = `<span class="font-semibold text-rose-600">${Number(item.nominal).toLocaleString('id-ID')}</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3">${infoCol}</td>
+                    <td class="py-2.5 px-3 text-right">${masukCol}</td>
+                    <td class="py-2.5 px-3 text-right">${keluarCol}</td>
+                    <td class="py-2.5 px-3 text-center">
+                        <div class="flex items-center justify-center space-x-1.5">
+                            <button onclick="editItem(${index}, '${item.tipe}')" class="p-1 text-blue-600 hover:bg-blue-50 rounded" title="Edit">
+                                <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                            </button>
+                            <button onclick="hapusItem(${index})" class="p-1 text-rose-600 hover:bg-rose-50 rounded" title="Hapus">
+                                <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function bukaModalPemasukan(isEdit = false) {
+            if (!isEdit) {
+                document.getElementById('editIndexPemasukan').value = -1;
+                document.getElementById('modalPemasukanTitle').innerText = 'Tambah Pemasukan';
+                document.getElementById('pNoTransaksi').value = '';
+                document.getElementById('pMetode').value = 'Cash';
+                document.getElementById('pNominal').value = '';
+            }
+            document.getElementById('modalPemasukan').classList.remove('hidden');
+            setTimeout(() => { document.getElementById('pNoTransaksi').focus(); }, 100);
+        }
+
+        function bukaModalPengeluaran(isEdit = false) {
+            if (!isEdit) {
+                document.getElementById('editIndexPengeluaran').value = -1;
+                document.getElementById('modalPengeluaranTitle').innerText = 'Tambah Pengeluaran';
+                document.getElementById('eKeterangan').value = '';
+                document.getElementById('eJumlah').value = '';
+            }
+            document.getElementById('modalPengeluaran').classList.remove('hidden');
+            setTimeout(() => { document.getElementById('eKeterangan').focus(); }, 100);
+        }
+
+        function tutupModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function simpanPemasukan() {
+            let noTrx = document.getElementById('pNoTransaksi').value.trim().toUpperCase();
+            let metode = document.getElementById('pMetode').value;
+            let nominal = parseAngka(document.getElementById('pNominal').value);
+            let editIdx = parseInt(document.getElementById('editIndexPemasukan').value);
+
+            if (!noTrx) {
+                Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Nomor Transaksi wajib diisi tidak boleh kosong!', confirmButtonColor: '#2563eb' });
+                document.getElementById('pNoTransaksi').focus();
+                return;
+            }
+            if (nominal <= 0) {
+                Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Masukkan nominal pemasukan yang valid!', confirmButtonColor: '#2563eb' });
+                return;
+            }
+
+            let tgl = datePicker.value;
+            let db = getDatabase();
+            if (!db[tgl]) {
+                db[tgl] = { saldoAwal: parseAngka(document.getElementById('inputSaldoAwal').value), setoran: 0, transaksi: [] };
+            }
+
+            let waktuSekarang = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+            if (editIdx > -1) {
+                db[tgl].transaksi[editIdx] = {
+                    tipe: 'masuk',
+                    noTransaksi: noTrx,
+                    metode: metode,
+                    nominal: nominal,
+                    waktu: db[tgl].transaksi[editIdx].waktu || waktuSekarang
+                };
+            } else {
+                db[tgl].transaksi.push({
+                    tipe: 'masuk',
+                    noTransaksi: noTrx,
+                    metode: metode,
+                    nominal: nominal,
+                    waktu: waktuSekarang
+                });
+            }
+
+            saveDatabase(db);
+            tutupModal('modalPemasukan');
+            muatDataHariIni();
+        }
+
+        function simpanPengeluaran() {
+            let ket = document.getElementById('eKeterangan').value.trim().toUpperCase();
+            let jumlah = parseAngka(document.getElementById('eJumlah').value);
+            let editIdx = parseInt(document.getElementById('editIndexPengeluaran').value);
+
+            if (!ket) {
+                Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Keterangan pengeluaran wajib diisi tidak boleh kosong!', confirmButtonColor: '#e11d48' });
+                document.getElementById('eKeterangan').focus();
+                return;
+            }
+            if (jumlah <= 0) {
+                Swal.fire({ icon: 'warning', title: 'Perhatian', text: 'Masukkan jumlah pengeluaran yang valid!', confirmButtonColor: '#e11d48' });
+                return;
+            }
+
+            let tgl = datePicker.value;
+            let db = getDatabase();
+            if (!db[tgl]) {
+                db[tgl] = { saldoAwal: parseAngka(document.getElementById('inputSaldoAwal').value), setoran: 0, transaksi: [] };
+            }
+
+            let waktuSekarang = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+            if (editIdx > -1) {
+                db[tgl].transaksi[editIdx] = {
+                    tipe: 'keluar',
+                    keterangan: ket,
+                    nominal: jumlah,
+                    waktu: db[tgl].transaksi[editIdx].waktu || waktuSekarang
+                };
+            } else {
+                db[tgl].transaksi.push({
+                    tipe: 'keluar',
+                    keterangan: ket,
+                    nominal: jumlah,
+                    waktu: waktuSekarang
+                });
+            }
+
+            saveDatabase(db);
+            tutupModal('modalPengeluaran');
+            muatDataHariIni();
+        }
+
+        function editItem(index, tipe) {
+            let tgl = datePicker.value;
+            let data = getDataTanggal(tgl);
+            let item = data.transaksi[index];
+
+            if (tipe === 'masuk') {
+                document.getElementById('editIndexPemasukan').value = index;
+                document.getElementById('modalPemasukanTitle').innerText = 'Edit Pemasukan';
+                document.getElementById('pNoTransaksi').value = item.noTransaksi;
+                document.getElementById('pMetode').value = item.metode;
+                document.getElementById('pNominal').value = Number(item.nominal).toLocaleString('id-ID');
+                bukaModalPemasukan(true);
+            } else {
+                document.getElementById('editIndexPengeluaran').value = index;
+                document.getElementById('modalPengeluaranTitle').innerText = 'Edit Pengeluaran';
+                document.getElementById('eKeterangan').value = item.keterangan;
+                document.getElementById('eJumlah').value = Number(item.nominal).toLocaleString('id-ID');
+                bukaModalPengeluaran(true);
+            }
+        }
+
+        function hapusItem(index) {
+            Swal.fire({
+                title: 'Hapus Transaksi?',
+                text: "Data transaksi ini akan dihapus permanen.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Hapus',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    let tgl = datePicker.value;
+                    let db = getDatabase();
+                    if (db[tgl] && db[tgl].transaksi) {
+                        db[tgl].transaksi.splice(index, 1);
+                        saveDatabase(db);
+                        muatDataHariIni();
+                    }
+                }
+            });
+        }
+
+        //function bersihkanDataHariIni() {
+           // Swal.fire({
+             //   title: 'Bersihkan Data Hari Ini?',
+             //   text: "Semua input transaksi, saldo awal, dan setoran pada tanggal ini akan dikosongkan.",
+             //   icon: 'warning',
+             //   showCancelButton: true,
+             //   confirmButtonColor: '#e11d48',
+             //   cancelButtonColor: '#64748b',
+             //   confirmButtonText: 'Ya, Bersihkan',
+             //   cancelButtonText: 'Batal'
+          //  }).then((result) => {
+             //   if (result.isConfirmed) {
+             //       let tgl = datePicker.value;
+             //       let db = getDatabase();
+             //       if (db[tgl]) {
+             //           delete db[tgl];
+             //         saveDatabase(db);
+          //          }
+             //       muatDataHariIni();
+             //       Swal.fire({
+             //           icon: 'success',
+             //           title: 'Berhasil',
+             //           text: 'Data hari ini telah dibersihkan.',
+             //           timer: 1500,
+             //           showConfirmButton: false
+             //       });
+           //     }
+         //   });
+      //  }
+
+        function bersihkanDataHariIni() {
+            Swal.fire({
+                title: 'Bersihkan Data Hari Ini?',
+                text: 'Semua transaksi, saldo awal, dan setoran pada tanggal ini akan dikosongkan.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Bersihkan',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+                let db = getDatabase();
+                delete db[datePicker.value];
+                saveDatabase(db);
+                muatDataHariIni();
+                Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Data hari ini telah dibersihkan.', timer: 1500, showConfirmButton: false });
+            });
+        }
+
+        function konfirmasiDanKirimWhatsApp() {
+            Swal.fire({
+                title: 'Kirim Laporan Kas?',
+                text: "Pastikan data sudah benar. Lanjutkan mengirim rincian ke Google Sheet & WhatsApp?",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#16a34a',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Lanjutkan',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    let tgl = datePicker.value;
+                    let data = getDataTanggal(tgl);
+                    let calc = hitungOtomatis();
+
+                    let dataPayload = {
+                        tanggal: tgl,
+                        saldoAwal: parseAngka(document.getElementById('inputSaldoAwal').value),
+                        setoranHariIni: parseAngka(document.getElementById('inputSetoran').value),
+                        saldoKas: calc.saldoKas,
+                        totalSaldo: calc.totalSaldo,
+                        saldoAkhir: calc.saldoAkhir,
+                        transaksi: data.transaksi || [] // Mengirim seluruh rincian transaksi harian
+                    };
+
+                    kirimKeGoogleSheet(dataPayload);
+                    eksekusiKirimWhatsApp();
+                }
+            });
+        }
+
+        function eksekusiKirimWhatsApp() {
+            let tgl = datePicker.value;
+            let data = getDataTanggal(tgl);
+            let calc = hitungOtomatis();
+            let saldoAwal = parseAngka(document.getElementById('inputSaldoAwal').value);
+            let setoran = parseAngka(document.getElementById('inputSetoran').value);
+
+            let pesan = `📊 *LAPORAN BUKU KAS POS CARINGIN* 📊\n`;
+            pesan += `📅 Tanggal: *${tgl}*\n\n`;
+
+            pesan += `💰 *RINGKASAN KEUANGAN:*\n`;
+            pesan += `• Saldo Awal: ${formatRupiah(saldoAwal)}\n`;
+            pesan += `• Total Pemasukan: ${formatRupiah(calc.totalPemasukan)}\n`;
+            pesan += `  - Cash: ${formatRupiah(calc.totalCash)}\n`;
+            pesan += `  - Debit: ${formatRupiah(calc.totalDebit)}\n`;
+            pesan += `  - QRIS: ${formatRupiah(calc.totalQris)}\n`;
+            // pesan += `  - Non Tunai (QRIS+Debit): ${formatRupiah(calc.totalNonTunai)}\n`;
+            pesan += `• Total Pengeluaran: ${formatRupiah(calc.totalPengeluaran)}\n`;
+            pesan += `• Saldo Kas: ${formatRupiah(calc.saldoKas)}\n`;
+            pesan += `• Total Saldo (Awal+Kas): ${formatRupiah(calc.totalSaldo)}\n`;
+            pesan += `• Setoran Hari Ini: ${formatRupiah(setoran)}\n`;
+            pesan += `• *Saldo Akhir: ${formatRupiah(calc.saldoAkhir)}*\n\n`;
+
+            pesan += `📝 *RINCIAN TRANSAKSI:*\n`;
+            if (!data.transaksi || data.transaksi.length === 0) {
+                pesan += `_(Tidak ada transaksi)_\n`;
+            } else {
+                data.transaksi.forEach((trx, i) => {
+                    if (trx.tipe === 'masuk') {
+                        pesan += `${i+1}. [MASUK] No: ${trx.noTransaksi} (${trx.metode}) +${Number(trx.nominal).toLocaleString('id-ID')}\n`;
+                    } else {
+                        pesan += `${i+1}. [KELUAR] ${trx.keterangan} -${Number(trx.nominal).toLocaleString('id-ID')}\n`;
+                    }
+                });
+            }
+
+            let encodedPesan = encodeURIComponent(pesan);
+            window.open(`https://wa.me/?text=${encodedPesan}`, '_blank');
+        }
+
+        // ==========================================
+        // MUAT DATA DARI GOOGLE SHEET
+        // ==========================================
+
+        // Ambil detail 1 tanggal dari Sheet lalu simpan ke localStorage
+        async function ambilDanTerapkanDariSheet(tgl) {
+            if (!WEB_APP_URL.includes("script.google.com")) {
+                throw new Error('Sambungan Google Sheet belum diatur. Ketuk tombol ⚙ di pojok atas.');
+            }
+            const res = await fetch(`${WEB_APP_URL}?aksi=data&tanggal=${tgl}`);
+            const hasil = await res.json();
+
+            if (hasil.status !== 'ok') throw new Error(hasil.pesan || 'Gagal membaca data');
+            if (!hasil.ada) return false;
+
+            let db = getDatabase();
+            db[tgl] = {
+                saldoAwal: hasil.saldoAwal,
+                setoran: hasil.setoran,
+                saldoAkhir: hasil.saldoAkhir,
+                transaksi: hasil.transaksi
+            };
+            saveDatabase(db);
+            return true;
+        }
+
+        // Tombol "Muat Tanggal Ini"
+        function muatDariGoogleSheet() {
+            let tgl = datePicker.value;
+            Swal.fire({
+                title: 'Muat dari Google Sheet?',
+                text: `Data tanggal ${tgl} di aplikasi ini akan diganti dengan data dari Google Sheet.`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#4f46e5',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Muat',
+                cancelButtonText: 'Batal'
+            }).then(async (result) => {
+                if (!result.isConfirmed) return;
+
+                Swal.fire({ title: 'Memuat data...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+                try {
+                    const berhasil = await ambilDanTerapkanDariSheet(tgl);
+                    if (!berhasil) {
+                        Swal.fire({ icon: 'info', title: 'Tidak ada data', text: `Belum ada laporan tanggal ${tgl} di Google Sheet.` });
+                        return;
+                    }
+                    muatDataHariIni();
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Data berhasil dimuat dari Google Sheet.', timer: 1500, showConfirmButton: false });
+                } catch (err) {
+                    Swal.fire({ icon: 'error', title: 'Gagal memuat', text: String(err) });
+                }
+            });
+        }
+
+        // ==========================================
+        // HALAMAN RIWAYAT
+        // ==========================================
+        let riwayatData = [];
+
+        document.getElementById('filterBulan').value = todayStr.slice(0, 7);
+        document.getElementById('filterBulan').addEventListener('change', renderRiwayat);
+
+        function semuaRiwayat() {
+            document.getElementById('filterBulan').value = '';
+            renderRiwayat();
+        }
+
+        async function bukaRiwayat() {
+            document.getElementById('modalRiwayat').classList.remove('hidden');
+
+            const list = document.getElementById('listRiwayat');
+            list.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs">Memuat riwayat...</div>`;
+
+            try {
+                if (!WEB_APP_URL.includes("script.google.com")) {
+                    throw new Error('Sambungan Google Sheet belum diatur. Ketuk tombol ⚙ di pojok atas.');
+                }
+                const res = await fetch(`${WEB_APP_URL}?aksi=riwayat`);
+                const hasil = await res.json();
+                if (hasil.status !== 'ok') throw new Error(hasil.pesan || 'Gagal membaca riwayat');
+                riwayatData = hasil.daftar || [];
+                renderRiwayat();
+            } catch (err) {
+                list.innerHTML = `<div class="text-center py-10 text-rose-500 text-xs">Gagal memuat riwayat.<br>${String(err)}</div>`;
+            }
+        }
+
+        function renderRiwayat() {
+            const bulan = document.getElementById('filterBulan').value; // format yyyy-mm
+            const data = riwayatData.filter(r => !bulan || r.tanggal.startsWith(bulan));
+
+            let tMasuk = 0, tKeluar = 0, tSetoran = 0;
+            data.forEach(r => {
+                tMasuk += r.totalPemasukan;
+                tKeluar += r.totalPengeluaran;
+                tSetoran += r.setoran;
+            });
+
+            document.getElementById('rwHari').innerText = data.length;
+            document.getElementById('rwMasuk').innerText = formatRupiah(tMasuk);
+            document.getElementById('rwKeluar').innerText = formatRupiah(tKeluar);
+            document.getElementById('rwSetoran').innerText = formatRupiah(tSetoran);
+
+            const list = document.getElementById('listRiwayat');
+            if (data.length === 0) {
+                list.innerHTML = `<div class="text-center py-10 text-slate-400 text-xs">Tidak ada laporan pada periode ini.</div>`;
+                return;
+            }
+
+            list.innerHTML = data.map(r => {
+                const tglCantik = new Date(r.tanggal + 'T00:00:00').toLocaleDateString('id-ID', {
+                    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+                });
+                return `
+                <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <div class="font-semibold text-sm text-slate-800">${tglCantik}</div>
+                        <button onclick="muatDariRiwayat('${r.tanggal}')" class="text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded-lg">Muat</button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-xs">
+                        <div>
+                            <div class="text-slate-500">Pemasukan</div>
+                            <div class="font-semibold text-emerald-600">${formatRupiah(r.totalPemasukan)}</div>
+                        </div>
+                        <div>
+                            <div class="text-slate-500">Pengeluaran</div>
+                            <div class="font-semibold text-rose-600">${formatRupiah(r.totalPengeluaran)}</div>
+                        </div>
+                        <div>
+                            <div class="text-slate-500">Setoran</div>
+                            <div class="font-semibold text-indigo-600">${formatRupiah(r.setoran)}</div>
+                        </div>
+                    </div>
+                    <div class="text-[11px] text-slate-500">
+                        Cash ${formatRupiah(r.cash)} · Debit ${formatRupiah(r.debit)} · QRIS ${formatRupiah(r.qris)}
+                    </div>
+                    <div class="flex justify-between border-t border-slate-100 pt-2 text-sm">
+                        <span class="text-slate-600">Saldo Akhir</span>
+                        <span class="font-bold text-blue-700">${formatRupiah(r.saldoAkhir)}</span>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function muatDariRiwayat(tgl) {
+            Swal.fire({
+                title: 'Muat tanggal ini?',
+                text: `Data tanggal ${tgl} di aplikasi akan diganti dengan data dari Google Sheet.`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#4f46e5',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Muat',
+                cancelButtonText: 'Batal'
+            }).then(async (result) => {
+                if (!result.isConfirmed) return;
+                Swal.fire({ title: 'Memuat data...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+                try {
+                    const berhasil = await ambilDanTerapkanDariSheet(tgl);
+                    if (!berhasil) throw new Error('Data tanggal ini tidak ditemukan');
+
+                    datePicker.value = tgl;
+                    muatDataHariIni();
+                    tutupModal('modalRiwayat');
+
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: `Data ${tgl} berhasil dimuat.`, timer: 1500, showConfirmButton: false });
+                } catch (err) {
+                    Swal.fire({ icon: 'error', title: 'Gagal memuat', text: String(err) });
+                }
+            });
+        }
+
+        // Mulai aplikasi
+        muatDataHariIni();
+    </script>
+</body>
+</html>
